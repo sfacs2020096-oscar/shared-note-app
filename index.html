@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>共享備忘錄</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box; font-family: "Microsoft YaHei", serif;}
+        body {padding: 0.5rem;}
+        /* 全屏输入框 */
+        #noteContent {
+            width: 100vw;
+            height: calc(100vh - 50px);
+            border: none;
+            outline: none;
+            padding: 1rem;
+            font-size: 1.1rem;
+            line-height: 1.8;
+            resize: none;
+        }
+        /* 按钮栏 */
+        .btn-bar {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            padding: 0.5rem 1rem;
+            background: #f5f5f5;
+        }
+        button {
+            padding: 0.5rem 1.2rem;
+            border: none;
+            border-radius: 2px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-left: 0.5rem;
+        }
+        #saveBtn {background: #0078d4; color: #fff;}
+        #saveBtn:hover {background: #005a9e;}
+        .btn-other {background: #e0e0e0; color: #333;}
+        .btn-other:hover {background: #d0d0d0;}
+        .status {
+            position: fixed;
+            bottom: 10px;
+            left: 1rem;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .success {color: #007500;}
+        .error {color: #d92525;}
+    </style>
+</head>
+<body>
+    <textarea id="noteContent" placeholder="在此輸入內容，儲存後所有人可同步查看..."></textarea>
+    <div class="btn-bar">
+        <button class="btn-other" id="refreshBtn">刷新</button>
+        <button class="btn-other" id="clearBtn">清空</button>
+        <button id="saveBtn">儲存</button>
+    </div>
+    <div class="status" id="status"></div>
+
+    <!-- Firebase SDK 整合 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue, get, remove } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-database.js";
+
+        // 你的Firebase配置
+        const firebaseConfig = {
+            apiKey: "AIzaSyABFHUTKVeO8L96HcJf3SsRfA0tb0ASvhA",
+            authDomain: "shared-note-app-46aae.firebaseapp.com",
+            projectId: "shared-note-app-46aae",
+            storageBucket: "shared-note-app-46aae.firebasestorage.app",
+            messagingSenderId: "573520372177",
+            appId: "1:573520372177:web:d5b0999d37a0ab947700f0"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const noteRef = ref(db, "shared-note");
+
+        const noteContent = document.getElementById("noteContent");
+        const saveBtn = document.getElementById("saveBtn");
+        const refreshBtn = document.getElementById("refreshBtn");
+        const clearBtn = document.getElementById("clearBtn");
+        const status = document.getElementById("status");
+
+        // 页面加载与实时同步
+        window.onload = () => {
+            loadNote();
+            onValue(noteRef, (snapshot) => {
+                const data = snapshot.val();
+                if (data?.content) noteContent.value = data.content;
+            });
+        };
+
+        // 加载内容
+        function loadNote() {
+            get(noteRef).then(snap => {
+                noteContent.value = snap.val()?.content || "在此輸入內容，儲存後所有人可同步查看...";
+                showStatus("已加載最新內容", "success");
+            }).catch(e => showStatus("加載失敗：" + e.message, "error"));
+        }
+
+        // 保存内容
+        function saveNote() {
+            const content = noteContent.value.trim();
+            if (!content) {
+                showStatus("內容不能為空", "error");
+                return;
+            }
+            set(noteRef, { content, updateTime: new Date().toLocaleString("zh-TW") })
+                .then(() => showStatus("儲存成功，所有人已同步", "success"))
+                .catch(e => showStatus("儲存失敗：" + e.message, "error"));
+        }
+
+        // 清空内容
+        function clearNote() {
+            if (confirm("確定要清空所有內容嗎？")) {
+                set(noteRef, { content: "" })
+                    .then(() => {
+                        noteContent.value = "";
+                        showStatus("內容已清空", "success");
+                    })
+                    .catch(e => showStatus("清空失敗：" + e.message, "error"));
+            }
+        }
+
+        // 状态提示
+        function showStatus(text, type) {
+            status.textContent = text;
+            status.className = "status " + type;
+            setTimeout(() => status.textContent = "", 3000);
+        }
+
+        // 按钮事件
+        saveBtn.addEventListener("click", saveNote);
+        refreshBtn.addEventListener("click", loadNote);
+        clearBtn.addEventListener("click", clearNote);
+        // 快捷键Ctrl+S保存
+        document.addEventListener("keydown", e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+                e.preventDefault();
+                saveNote();
+            }
+        });
+    </script>
+</body>
+</html>
